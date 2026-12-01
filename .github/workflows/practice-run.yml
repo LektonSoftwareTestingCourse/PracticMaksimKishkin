@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       practice:
-        description: "Номер практики (1=smoke, 5=e2e, 6=load-smoke, api=API-тесты практики 5)"
+        description: "Номер практики (1=smoke, 5=e2e, 6=load-smoke, api=API-тесты практики 5, chain=сквозной интеграционный тест)"
         required: true
         type: choice
         options:
@@ -20,6 +20,7 @@ on:
           - "5"
           - "6"
           - "api"
+          - "chain"
 
 # Отменяем предыдущие незавершённые прогоны в том же репозитории/ветке.
 concurrency:
@@ -320,6 +321,66 @@ jobs:
           else
             echo "⚠️ scripts/load-smoke.sh not found — skipping load test"
           fi
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
+
+  chain-tests:
+    if: github.event.inputs.practice == 'chain'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Normalize GHCR namespace to lowercase
+        run: echo "GHCR_USER=${OWNER,,}" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
+
+      - name: Set up JDK 21 for chain tests
+        uses: actions/setup-java@v5
+        with:
+          java-version: "21"
+          distribution: "temurin"
+          cache: "maven"
+
+      - name: Create .env file
+        run: cp .env.example .env
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker images
+        run: docker compose build
+        env:
+          GHCR_USER: ${{ env.GHCR_USER }}
+
+      - name: Start all services
+        run: docker compose up -d
+        env:
+          GHCR_USER: ${{ env.GHCR_USER }}
+
+      - name: Wait for services to be ready
+        run: |
+          for i in {1..60}; do
+            not_ready=$(docker compose ps --format '{{ .Health }}' | grep -E 'starting|unhealthy' | wc -l | tr -d ' ')
+            if [ "$not_ready" == "0" ]; then
+              break
+            fi
+            echo "Waiting ($i/60)"
+            sleep 5
+          done
+          sleep 15
+
+      - name: Run chain integration test
+        run: >
+          mvn -f services/pom.xml -Pchain-tests -pl chain-tests verify
+          -DskipChainTests=false -Dsmp.compose.manage=false -Dcheckstyle.skip=true
 
       - name: Show logs on failure
         if: failure()

@@ -57,6 +57,7 @@
                 <module>notification-service</module>
                 <module>e2e-tests</module>
                 <module>api-tests</module>
+                <module>chain-tests</module>
             </modules>
         </profile>
 
@@ -160,6 +161,16 @@
             <modules>
                 <module>bin-lookup</module>
             </modules>
+        </profile>
+
+        <profile>
+            <id>chain-tests</id>
+            <modules>
+                <module>chain-tests</module>
+            </modules>
+            <properties>
+                <skipChainTests>false</skipChainTests>
+            </properties>
         </profile>
 
         <profile>
