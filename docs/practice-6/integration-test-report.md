@@ -208,7 +208,7 @@ flowchart LR
   симуляторами СМП и поднимаются в контейнерах; в реальной системе их место занимает виртуализация
   (WireMock по записанному OpenAPI-контракту), а не мок Java-клиента.
 
-> **Отклонение от текста практики:** в задании указан `POST /api/internal/authorize` в Switch. В коде СМП
+> **Примечание:** в задании указан `POST /api/internal/authorize` в Switch. В коде СМП
 > Switch предоставляет `POST /api/internal/route` (оркестратор), а `/api/internal/authorize` — это эндпоинт
 > Authorization. Чтобы проверить именно всю цепочку (включая Switch), тест вызывает `/api/internal/route`;
 > вызов Authorization происходит внутри цепочки.
