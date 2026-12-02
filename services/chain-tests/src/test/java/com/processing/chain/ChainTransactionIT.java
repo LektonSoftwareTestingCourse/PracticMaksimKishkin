@@ -179,16 +179,19 @@ class ChainTransactionIT {
 
     private static BigDecimal queryDecimal(String parameter) {
         try (Connection connection = connect();
-             PreparedStatement statement = connection.prepareStatement("SELECT daily_amount FROM limit_usage WHERE pan = ? ORDER BY usage_date DESC LIMIT 1")) {
+             PreparedStatement statement = connection.prepareStatement("SELECT daily_amount FROM limit_usage "
+                     + "WHERE pan = ? ORDER BY usage_date DESC LIMIT 1")) {
             statement.setString(1, parameter);
             try (ResultSet resultSet = statement.executeQuery()) {
                 if (!resultSet.next()) {
-                    throw new IllegalStateException("No rows returned: " + "SELECT daily_amount FROM limit_usage WHERE pan = ? ORDER BY usage_date DESC LIMIT 1");
+                    throw new IllegalStateException("No rows returned: " + "SELECT daily_amount FROM limit_usage "
+                            + "WHERE pan = ? ORDER BY usage_date DESC LIMIT 1");
                 }
                 return resultSet.getBigDecimal(1);
             }
         } catch (SQLException exception) {
-            throw new IllegalStateException("Query failed: " + "SELECT daily_amount FROM limit_usage WHERE pan = ? ORDER BY usage_date DESC LIMIT 1", exception);
+            throw new IllegalStateException("Query failed: " + "SELECT daily_amount FROM limit_usage "
+                    + "WHERE pan = ? ORDER BY usage_date DESC LIMIT 1", exception);
         }
     }
 

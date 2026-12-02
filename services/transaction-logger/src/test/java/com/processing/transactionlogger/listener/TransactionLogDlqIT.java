@@ -41,6 +41,9 @@ import static org.awaitility.Awaitility.await;
 @Import(TestDlqTopologyConfig.class)
 class TransactionLogDlqIT {
 
+    static {
+        System.setProperty("spring.amqp.deserialization.trust.all", "true");
+    }
     private static final AtomicInteger STAN_SEQUENCE = new AtomicInteger(100000);
 
     @Container

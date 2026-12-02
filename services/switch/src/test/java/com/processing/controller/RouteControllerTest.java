@@ -55,7 +55,7 @@ class RouteControllerTest {
     void shouldReturnOkWithResponseFromRouteService() {
         // Arrange
         AuthorizationResponse expected = AuthorizationResponse.approved(request(PAN), "123456789012", "ABC123",
-                REQUEST_TIME);
+                Instant.now());
         when(routeService.route(any())).thenReturn(expected);
 
         // Act

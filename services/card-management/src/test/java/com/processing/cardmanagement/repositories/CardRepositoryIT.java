@@ -140,9 +140,9 @@ class CardRepositoryIT {
                 YearMonth.now().plusYears(3),
                 status,
                 "643",
-                new BigDecimal("9999.99"),
-                new BigDecimal("299999.99"),
-                new BigDecimal("100000.00"),
+                new BigDecimal("9999"),
+                new BigDecimal("299999"),
+                new BigDecimal("100000"),
                 "ISS001");
     }
 

@@ -139,6 +139,7 @@
                         <include>**/*IT.java</include>
                     </includes>
                     <argLine>
+                        -Dapi.version=${docker.api.version}
                         -XX:+EnableDynamicAgentLoading
                     </argLine>
                 </configuration>
