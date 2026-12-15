@@ -12,13 +12,14 @@ on:
   workflow_dispatch:
     inputs:
       practice:
-        description: "Номер практики (1=smoke, 5=e2e, 6=load-smoke, api=API-тесты практики 5, chain=сквозной интеграционный тест)"
+        description: "Номер практики (1=smoke, 5/7=e2e, 6=load-smoke, api=API-тесты, chain=сквозной интеграционный тест)"
         required: true
         type: choice
         options:
           - "1"
           - "5"
           - "6"
+          - "7"
           - "api"
           - "chain"
 
@@ -103,7 +104,7 @@ jobs:
         run: docker compose down -v
 
   e2e-tests:
-    if: github.event.inputs.practice == '5'
+    if: github.event.inputs.practice == '5' || github.event.inputs.practice == '7'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -155,26 +156,25 @@ jobs:
         env:
           GHCR_USER: ${{ env.GHCR_USER }}
 
-      - name: Start all services
-        run: docker compose up -d
+      - name: Start all services and wait for health
+        run: docker compose up -d --wait --wait-timeout 300
         env:
           GHCR_USER: ${{ env.GHCR_USER }}
 
-      - name: Wait for services to be ready
-        run: |
-          echo "Waiting for services to start"
-          for i in {1..60}; do
-            not_ready=$(docker compose ps --format '{{ .Health }}' | grep -E 'starting|unhealthy' | wc -l | tr -d ' ')
-            if [ "$not_ready" == "0" ]; then
-              break
-            fi
-            echo "Waiting ($i/60)"
-            sleep 5
-          done
-          sleep 15
+      - name: Verify gateway readiness without fixed sleep
+        run: >-
+          curl --retry 60 --retry-delay 2 --retry-connrefused --retry-all-errors
+          --fail --silent http://localhost:8080/health
 
       - name: Run e2e tests
         run: mvn -f services/pom.xml -pl e2e-tests -am test -DskipE2eTests=false
+
+      - name: Upload e2e surefire reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-tests-surefire-reports
+          path: services/e2e-tests/target/surefire-reports/
 
       - name: Show logs on failure
         if: failure()

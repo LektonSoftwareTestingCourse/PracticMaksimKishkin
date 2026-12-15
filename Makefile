@@ -15,7 +15,7 @@ endif
 # Специальные цели
 .PHONY: run stop clean build status logs smoke smoke-win test lint
 .PHONY: mvn-all mvn-clean mvn-test mvn-lint mvn-service
-.PHONY: api-test
+.PHONY: api-test e2e-test
 .PHONY: npm-install npm-lint npm-test npm-build
 
 help:
@@ -45,6 +45,8 @@ help:
 	@echo ""
 	@echo "API tests (practice 5, требует docker compose up -d):"
 	@echo "  make api-test      - Run API tests against running stack"
+	@echo "E2E tests (practice 7, требует docker compose up -d):"
+	@echo "  make e2e-test      - Run E2E scenarios against running stack"
 	@echo ""
 	@echo "Frontend (dashboard):"
 	@echo "  make npm-install   - Install npm dependencies"
@@ -105,6 +107,9 @@ mvn-service:
 
 api-test:
 	$(MVN) -Papi-tests -pl api-tests test
+
+e2e-test:
+	$(MVN) -pl e2e-tests -am test -DskipE2eTests=false
 
 # Frontend
 npm-install:
