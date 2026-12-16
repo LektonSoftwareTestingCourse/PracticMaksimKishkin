@@ -6,6 +6,8 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 import static org.awaitility.Awaitility.await;
 import static org.testng.Assert.*;
@@ -91,6 +93,8 @@ public class RabbitMQAsyncE2eTest {
                 // appears
                 // Transaction is published asynchronously to RabbitMQ, then consumed by Logger.
                 // Use Awaitility to wait for eventual consistency (up to 15 seconds).
+                // Logger search supports PAN filter but not STAN, so filter by PAN and
+                // locate the transaction by its unique STAN.
                 await()
                                 .atMost(Duration.ofSeconds(15))
                                 .pollDelay(Duration.ofMillis(500))
@@ -99,32 +103,42 @@ public class RabbitMQAsyncE2eTest {
                                         Response search = RestAssured
                                                         .given()
                                                         .baseUri(GATEWAY)
-                                                        .queryParam("stan", stan)
+                                                        .queryParam("pan", testPan)
+                                                        .queryParam("limit", 100)
                                                         .when()
                                                         .get("/api/transactions/search");
                                         if (search.getStatusCode() != 200) {
                                                 return false;
                                         }
-                                        int total = search.jsonPath().getInt("total");
-                                        return total >= 1;
+                                        List<Map<String, Object>> transactions = search.jsonPath()
+                                                        .getList("transactions");
+                                        return transactions.stream()
+                                                        .anyMatch(tx -> stan.equals(String.valueOf(tx.get("stan"))));
                                 });
 
                 // Verify the stored transaction matches
                 Response searchResponse = RestAssured
                                 .given()
                                 .baseUri(GATEWAY)
-                                .queryParam("stan", stan)
+                                .queryParam("pan", testPan)
+                                .queryParam("limit", 100)
                                 .when()
                                 .get("/api/transactions/search");
 
                 assertEquals(searchResponse.getStatusCode(), 200);
-                assertEquals(searchResponse.jsonPath().getString("transactions[0].stan"), stan,
+                List<Map<String, Object>> storedTransactions = searchResponse.jsonPath()
+                                .getList("transactions");
+                Map<String, Object> storedTransaction = storedTransactions.stream()
+                                .filter(tx -> stan.equals(String.valueOf(tx.get("stan"))))
+                                .findFirst()
+                                .orElse(null);
+                assertNotNull(storedTransaction,
                                 "Transaction should be found in Logger after async consumption");
-                assertEquals(searchResponse.jsonPath().getString("transactions[0].status"), status,
+                assertEquals(storedTransaction.get("status"), status,
                                 "Stored transaction status should match original response");
 
                 if (rrn != null && !rrn.isEmpty()) {
-                        assertEquals(searchResponse.jsonPath().getString("transactions[0].rrn"), rrn,
+                        assertEquals(storedTransaction.get("rrn"), rrn,
                                         "Stored RRN should match original response");
                 }
         }
