@@ -137,8 +137,62 @@ jobs:
       - name: Run java linter
         run: mvn -f services/pom.xml -P${{ matrix.service }} checkstyle:check
 
+      - name: Restore previous Allure history cache
+        if: always() && contains(fromJSON('["gateway","switch","authorization","card-management"]'), matrix.service)
+        uses: actions/cache/restore@v4
+        with:
+          path: allure-history/${{ matrix.service }}
+          key: allure-history-${{ matrix.service }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            allure-history-${{ matrix.service }}-
+
+      - name: Restore Allure history into results
+        if: always() && contains(fromJSON('["gateway","switch","authorization","card-management"]'), matrix.service)
+        run: |
+          mkdir -p "services/${{ matrix.service }}/target/allure-results/history"
+          if [ -d "allure-history/${{ matrix.service }}" ]; then
+            cp -r "allure-history/${{ matrix.service }}/." "services/${{ matrix.service }}/target/allure-results/history/"
+          fi
+
       - name: Build services and run unit tests with JaCoCo
         run: mvn -f services/pom.xml -P${{ matrix.service }} verify -Dcheckstyle.skip=true -DskipITs=true
+
+      - name: Generate Allure report
+        if: always() && contains(fromJSON('["gateway","switch","authorization","card-management"]'), matrix.service)
+        run: |
+          RESULTS="services/${{ matrix.service }}/target/allure-results"
+          if [ -d "$RESULTS" ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ]; then
+            mvn -f "services/${{ matrix.service }}/pom.xml" io.qameta.allure:allure-maven:2.12.0:report
+          else
+            echo "Allure results are empty for ${{ matrix.service }} — skipping report"
+          fi
+
+      - name: Persist Allure history for next run
+        if: always() && contains(fromJSON('["gateway","switch","authorization","card-management"]'), matrix.service)
+        run: |
+          REPORT_HISTORY="services/${{ matrix.service }}/target/site/allure-maven-plugin/history"
+          mkdir -p "allure-history/${{ matrix.service }}"
+          if [ -d "$REPORT_HISTORY" ]; then
+            rm -rf "allure-history/${{ matrix.service }}"
+            mkdir -p "allure-history/${{ matrix.service }}"
+            cp -r "$REPORT_HISTORY/." "allure-history/${{ matrix.service }}/"
+          fi
+
+      - name: Save Allure history cache
+        if: always() && contains(fromJSON('["gateway","switch","authorization","card-management"]'), matrix.service)
+        uses: actions/cache/save@v4
+        with:
+          path: allure-history/${{ matrix.service }}
+          key: allure-history-${{ matrix.service }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload Allure report
+        if: always() && contains(fromJSON('["gateway","switch","authorization","card-management"]'), matrix.service)
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report-${{ matrix.service }}
+          path: services/${{ matrix.service }}/target/site/allure-maven-plugin
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Upload JaCoCo report
         if: always() && contains(fromJSON('["gateway","switch","authorization","card-management"]'), matrix.service)
@@ -146,6 +200,17 @@ jobs:
         with:
           name: jacoco-report-${{ matrix.service }}
           path: services/${{ matrix.service }}/target/site/jacoco/
+
+      - name: Upload JaCoCo XML and CSV
+        if: always() && contains(fromJSON('["gateway","switch","authorization","card-management"]'), matrix.service)
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-coverage-${{ matrix.service }}
+          path: |
+            services/${{ matrix.service }}/target/site/jacoco/jacoco.xml
+            services/${{ matrix.service }}/target/site/jacoco/jacoco.csv
+          if-no-files-found: ignore
+          retention-days: 30
 
   frontend-dashboard:
     runs-on: ubuntu-latest

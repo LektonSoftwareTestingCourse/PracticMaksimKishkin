@@ -166,8 +166,62 @@ jobs:
           curl --retry 60 --retry-delay 2 --retry-connrefused --retry-all-errors
           --fail --silent http://localhost:8080/health
 
+      - name: Restore previous E2E Allure history cache
+        if: always()
+        uses: actions/cache/restore@v4
+        with:
+          path: allure-history/e2e-tests
+          key: allure-history-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            allure-history-e2e-
+
+      - name: Restore E2E Allure history into results
+        if: always()
+        run: |
+          mkdir -p services/e2e-tests/target/allure-results/history
+          if [ -d "allure-history/e2e-tests" ]; then
+            cp -r "allure-history/e2e-tests/." "services/e2e-tests/target/allure-results/history/"
+          fi
+
       - name: Run e2e tests
         run: mvn -f services/pom.xml -pl e2e-tests -am test -DskipE2eTests=false
+
+      - name: Generate E2E Allure report
+        if: always()
+        run: |
+          RESULTS="services/e2e-tests/target/allure-results"
+          if [ -d "$RESULTS" ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ]; then
+            mvn -f services/e2e-tests/pom.xml io.qameta.allure:allure-maven:2.12.0:report
+          else
+            echo "Allure results are empty for e2e-tests — skipping report"
+          fi
+
+      - name: Persist E2E Allure history for next run
+        if: always()
+        run: |
+          REPORT_HISTORY="services/e2e-tests/target/site/allure-maven-plugin/history"
+          mkdir -p "allure-history/e2e-tests"
+          if [ -d "$REPORT_HISTORY" ]; then
+            rm -rf "allure-history/e2e-tests"
+            mkdir -p "allure-history/e2e-tests"
+            cp -r "$REPORT_HISTORY/." "allure-history/e2e-tests/"
+          fi
+
+      - name: Save E2E Allure history cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: allure-history/e2e-tests
+          key: allure-history-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload E2E Allure report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report-e2e
+          path: services/e2e-tests/target/site/allure-maven-plugin
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Upload e2e surefire reports
         if: always()
