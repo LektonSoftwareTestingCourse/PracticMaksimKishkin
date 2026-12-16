@@ -164,8 +164,8 @@ $metrics = [ordered]@{
 }
 
 $dbQuery = "SELECT count(*) AS total, count(*) FILTER (WHERE status = 'DECLINED') AS declined, " +
-    "coalesce(percentile_cont(0.95) WITHIN GROUP (ORDER BY processing_time_ms), 0) AS p95_processing_ms, " +
-    "coalesce(percentile_cont(0.50) WITHIN GROUP (ORDER BY processing_time_ms), 0) AS p50_processing_ms " +
+    "coalesce(percentile_cont(0.50) WITHIN GROUP (ORDER BY processing_time_ms), 0) AS p50_processing_ms, " +
+    "coalesce(percentile_cont(0.95) WITHIN GROUP (ORDER BY processing_time_ms), 0) AS p95_processing_ms " +
     "FROM transactions WHERE created_at >= to_timestamp($($measureStartMs / 1000.0)) " +
     "AND created_at <= to_timestamp($($measureEndMs / 1000.0 + 20));"
 $dbLine = (& docker exec smp-postgres psql -U smp_user -d smp_db -t -A -F "," -c $dbQuery 2>&1 | Out-String).Trim()

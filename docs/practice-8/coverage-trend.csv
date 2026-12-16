@@ -1,4 +1,5 @@
-run,ci_run_id,head,gateway_branch_pct,gateway_branch,switch_branch_pct,switch_branch,authorization_branch_pct,authorization_branch,card_management_branch_pct,card_management_branch
-A,49913086376,d80fe24,24.70,41/166,79.17,57/72,16.67,18/108,21.00,46/219
-B,49914247081,20ed165,24.70,41/166,79.17,57/72,16.67,18/108,21.00,46/219
-C,__RUN_C__,__SHA_C__,24.70,41/166,79.17,57/72,16.67,18/108,21.00,46/219
+run,ci_run_id,head,date_utc,branch,gateway_branch_pct,gateway_branch,switch_branch_pct,switch_branch,authorization_branch_pct,authorization_branch,card_management_branch_pct,card_management_branch
+1,49560233030,85cdfe6,2026-12-15,practice-7-kishkin,24.70,41/166,79.17,57/72,16.67,18/108,21.00,46/219
+2,49882303338,b390617,2026-12-16,practice-7-kishkin,24.70,41/166,79.17,57/72,16.67,18/108,21.00,46/219
+3,49913086376,d80fe24,2026-12-16,practice-8-kishkin,24.70,41/166,79.17,57/72,16.67,18/108,21.00,46/219
+4,49914247081,20ed165,2026-12-16,practice-8-kishkin,24.70,41/166,79.17,57/72,16.67,18/108,21.00,46/219

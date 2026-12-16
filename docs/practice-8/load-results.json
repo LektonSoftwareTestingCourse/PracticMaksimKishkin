@@ -45,8 +45,8 @@
   "loggerDatabase": {
     "measurementWindowTotal": 3624,
     "measurementWindowDeclined": 0,
-    "measurementWindowP50ProcessingMs": 18,
-    "measurementWindowP95ProcessingMs": 13,
+    "measurementWindowP50ProcessingMs": 13,
+    "measurementWindowP95ProcessingMs": 18,
     "measurementWindowErrorRatePercent": 0,
     "allRunsTotal": 4521,
     "allRunsDeclined": 0

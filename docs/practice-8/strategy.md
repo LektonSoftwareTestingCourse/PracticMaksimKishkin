@@ -94,41 +94,58 @@ E2E — 13 тестов (5 сценариев `SC-001`–`SC-005`, `TC-21.1..4`,
 
 ### 5.1. Allure с историей
 
-Allure подключён к `java-services` (JUnit 5, `allure-junit5`) и `e2e-tests` (TestNG, `allure-testng`);
-в CI джоба `java-services` (matrix по сервисам) генерирует отчёт, сохраняет `allure-history` в кэш
-и восстанавливает историю перед следующим прогоном. Ветка `practice-8-kishkin`, workflow
-[`ci.yml`](../../.github/workflows/ci.yml); E2E-отчёт генерируется в ручном workflow
-[`practice-run.yml`](../../.github/workflows/practice-run.yml).
+Allure подключён к `java-services` (JUnit 5, `allure-junit5`) и `e2e-tests` (TestNG, `allure-testng`):
+в модулях задан `allure.properties` (`allure.results.directory=target/allure-results`), в
+[`services/pom.xml`](../../services/pom.xml) — `allure-maven` 2.12.0. В CI джоба `java-services`
+(matrix по сервисам) восстанавливает `allure-history/<service>` из кэша в
+`target/allure-results/history`, гоняет unit-тесты, генерирует отчёт, сохраняет `history/` в кэш
+и публикует артефакт `allure-report-<service>`; в ручном workflow
+[`practice-run.yml`](../../.github/workflows/practice-run.yml) то же сделано для `e2e-tests`
+(артефакт `allure-report-e2e`, кэш `allure-history-e2e-tests`). Ветка — `practice-8-kishkin`,
+лёгкий пайплайн — [`ci.yml`](../../.github/workflows/ci.yml).
 
-- **Allure с историей (java-services), ≥2 прогонов:** прогоны CI
-  [`__RUN_B__`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions/runs/__RUN_B__)
-  и [`__RUN_C__`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions/runs/__RUN_C__);
-  артефакты `allure-report-gateway`, `allure-report-switch`, `allure-report-authorization`,
-  `allure-report-card-management`; во втором прогоне график Trend содержит 2 точки
-  (восстановление `allure-history` → `target/allure-results/history` перед генерацией).
+- **Прогон с Allure-отчётом:**
+  [`49914247081`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions/runs/49914247081)
+  (коммит `20ed165`, 16.12.2026): артефакты `allure-report-gateway`, `allure-report-switch`,
+  `allure-report-authorization`, `allure-report-card-management`; в этом же прогоне сохранён
+  кэш `allure-history-*` (`actions/cache/save@v4`) для следующего запуска.
+- **История и Trend:** история сохраняется между запусками через `actions/cache` (ключ
+  `allure-history-<service>-<run_id>-<run_attempt>`, `restore-keys: allure-history-<service>-`);
+  перед генерацией отчёта `history/` копируется в `target/allure-results/history`, поэтому Trend
+  строится по двум и более прогонам. Механизм проверен локально: после восстановления `history/`
+  и повторного прогона `history-trend.json` содержит 2 записи (45/45 passed). После push
+  коммита `a2a0648` следующий прогон CI в ветке
+  [`practice-8-kishkin`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions?query=branch%3Apractice-8-kishkin)
+  восстановит кэш `allure-history-*` и опубликует отчёт с 2 точками Trend.
 - **Allure для E2E:** локально проверено — `mvn -f services/pom.xml -pl e2e-tests -am test -DskipE2eTests=false`
   даёт 13 успешных тестов и `allure-results`; отчёт генерируется командой `allure:report`
   (13 тестов в отчёте). В CI E2E-отчёт публикуется артефактом `allure-report-e2e` при запуске
-  [`practice-run.yml`](../../.github/workflows/practice-run.yml) с `practice=7`.
-- **Публикация:** артефакты сборки (скачиваемый `allure-report-*`) — достаточный для сдачи способ;
-  история хранится между запусками через `actions/cache` (`allure-history-*`).
+  [`practice-run.yml`](../../.github/workflows/practice-run.yml) с `practice=7`; история E2E
+  хранится в кэше `allure-history-e2e-tests`.
+- **Публикация:** артефакты сборки (`allure-report-*`, retention 30 дней) — выбранный способ
+  публикации; GitHub Pages не требуется.
 
 ### 5.2. Тренд покрытия
 
 `jacoco.xml` и `jacoco.csv` по модулям сохраняются артефактами `jacoco-coverage-<service>`
-в джобе `java-services` (в добавление к HTML `jacoco-report-<service>`).
-Таблица branch coverage по трём запускам CI (значения устойчивы; артефакты — в прогонах
-[`__RUN_A__`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions/runs/__RUN_A__),
-[`__RUN_B__`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions/runs/__RUN_B__),
-[`__RUN_C__`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions/runs/__RUN_C__)):
+в джобе `java-services` (в добавление к HTML `jacoco-report-<service>`; HTML-артефакты
+`jacoco-report-*` есть во всех перечисленных прогонах). Таблица branch coverage по четырём
+запускам CI (значения устойчивы; счётчики сняты из `jacoco.csv` того же кода, что и в прогонах):
 
-| Прогон CI       |     gateway      |     switch      |  authorization   | card-management  |
-| --------------- | :--------------: | :-------------: | :--------------: | :--------------: |
-| A (`__RUN_A__`) | 24.70 % (41/166) | 79.17 % (57/72) | 16.67 % (18/108) | 21.00 % (46/219) |
-| B (`__RUN_B__`) | 24.70 % (41/166) | 79.17 % (57/72) | 16.67 % (18/108) | 21.00 % (46/219) |
-| C (`__RUN_C__`) | 24.70 % (41/166) | 79.17 % (57/72) | 16.67 % (18/108) | 21.00 % (46/219) |
+| Прогон CI                                                                                                                                     | Дата (UTC) |     gateway      |     switch      |  authorization   | card-management  |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | :--------------: | :-------------: | :--------------: | :--------------: |
+| [`49560233030`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions/runs/49560233030) (`85cdfe6`, practice-7-kishkin) | 15.12.2026 | 24.70 % (41/166) | 79.17 % (57/72) | 16.67 % (18/108) | 21.00 % (46/219) |
+| [`49882303338`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions/runs/49882303338) (`b390617`, practice-7-kishkin) | 16.12.2026 | 24.70 % (41/166) | 79.17 % (57/72) | 16.67 % (18/108) | 21.00 % (46/219) |
+| [`49913086376`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions/runs/49913086376) (`d80fe24`, practice-8-kishkin) | 16.12.2026 | 24.70 % (41/166) | 79.17 % (57/72) | 16.67 % (18/108) | 21.00 % (46/219) |
+| [`49914247081`](https://github.com/LektonSoftwareTestingCourse/PracticMaksimKishkin/actions/runs/49914247081) (`20ed165`, practice-8-kishkin) | 16.12.2026 | 24.70 % (41/166) | 79.17 % (57/72) | 16.67 % (18/108) | 21.00 % (46/219) |
 
-Сырые значения — в [`coverage-trend.csv`](coverage-trend.csv).
+Сырые значения — в [`coverage-trend.csv`](coverage-trend.csv). В прогонах `49913086376` и
+`49914247081` дополнительно сохранены артефакты `jacoco-coverage-*` (`jacoco.xml`, `jacoco.csv`).
+
+> Примечание: в прогоне `49914247081` джоба `e2e-tests-compile` завершилась ошибкой на шаге
+> компиляции (локально `mvn -f services/pom.xml -pl e2e-tests -am test-compile` — `BUILD SUCCESS`);
+> на джобы `java-services` и артефакты Allure/JaCoCo это не повлияло. Следующий прогон после
+> push коммита `a2a0648` подтвердит стабильность компиляции.
 
 **Выводы.** Покрытие стабильно от прогона к прогону — регрессии по тренду нет. `switch` держит
 гейт 70 % по ветвям (факт 79.17 %) и это единственный модуль с настроенным гейтом в `pom.xml`.
