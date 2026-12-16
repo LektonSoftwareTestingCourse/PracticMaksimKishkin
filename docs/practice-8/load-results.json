@@ -1,0 +1,54 @@
+{
+  "runProfile": {
+    "dateUtc": "2026-12-16T21:26:49.5786860+00:00",
+    "tpsTarget": 10,
+    "warmupSeconds": 90,
+    "measurementSeconds": 360,
+    "warmupStartUtc": "2026-12-16T21:18:58.9490000+00:00",
+    "measurementStartUtc": "2026-12-16T21:20:28.9630000+00:00",
+    "measurementEndUtc": "2026-12-16T21:26:29.0380000+00:00",
+    "drainEndUtc": "2026-12-16T21:26:49.0920000+00:00",
+    "transactionType": "NORMAL",
+    "cardsPoolSize": 50,
+    "gateway": "http://localhost:8080",
+    "simulator": "http://localhost:8085",
+    "prometheus": "http://localhost:9090"
+  },
+  "prometheus": {
+    "actualTps": 10.063768115942029,
+    "gatewayTransactions": 3622.9565217391305,
+    "gatewayP50Seconds": 0.026309207560652796,
+    "gatewayP95Seconds": 0.03543263494339621,
+    "gatewayP99Seconds": 0.06420081183999994,
+    "gatewayHttp5xxPercent": null,
+    "globalP95Seconds": 0.030391504306136595,
+    "rabbitReadyMax": 0,
+    "rabbitReadyAtEnd": 0,
+    "rabbitUnackedMax": 1,
+    "rabbitPublishedRate": 20.14923135668277,
+    "rabbitDeliveredRate": 20.13623188405797,
+    "gatewayCpuMax": 0.005315835375223224,
+    "gatewayCpuAtEnd": 0.0022044755012062224,
+    "simulatorCpuMax": 0.004067740328739831,
+    "loggerCpuMax": 0.0041056691411271926
+  },
+  "clientProbe": {
+    "samples": 36,
+    "p50Seconds": 0.07006799999999999,
+    "p95Seconds": 0.0819472,
+    "p99Seconds": 0.09886529999999999,
+    "statusCodes": {
+      "00": 36
+    },
+    "httpErrors": 0
+  },
+  "loggerDatabase": {
+    "measurementWindowTotal": 3624,
+    "measurementWindowDeclined": 0,
+    "measurementWindowP50ProcessingMs": 18,
+    "measurementWindowP95ProcessingMs": 13,
+    "measurementWindowErrorRatePercent": 0,
+    "allRunsTotal": 4521,
+    "allRunsDeclined": 0
+  }
+}

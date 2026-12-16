@@ -58,3 +58,11 @@ scrape_configs:
           - transaction-logger:8080
         labels:
           application: transaction-logger
+
+  - job_name: rabbitmq
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - rabbitmq:15692
+        labels:
+          application: rabbitmq

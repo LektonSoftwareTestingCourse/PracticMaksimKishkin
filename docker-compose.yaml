@@ -31,6 +31,8 @@ services:
     environment:
       - RABBITMQ_DEFAULT_USER=${RABBITMQ_USER:-smp}
       - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASSWORD:-smp}
+    volumes:
+      - ./infra/rabbitmq/advanced.config:/etc/rabbitmq/advanced.config:ro
     networks:
       - smp-network
     healthcheck:
