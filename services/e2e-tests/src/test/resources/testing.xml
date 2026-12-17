@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="SMP E2E Suite" verbose="1">
+    <test name="SMP E2E">
+        <classes>
+            <class name="com.processing.e2e.tests.BinLookupE2eTest"/>
+            <class name="com.processing.e2e.tests.RabbitMQAsyncE2eTest"/>
+            <class name="com.processing.e2e.tests.NotificationServiceE2eTest"/>
+            <class name="com.processing.e2e.tests.SmpE2eScenariosTest"/>
+        </classes>
+    </test>
+</suite>

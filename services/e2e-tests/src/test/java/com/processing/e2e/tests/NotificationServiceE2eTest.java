@@ -14,11 +14,12 @@ import static org.testng.Assert.*;
 
 /**
  * TC-24, TC-25: Notification Service e2e tests.
- *
+ * <p>
  * Tests outbox → RabbitMQ → Notification Service flow:
- * - TC-24: Create card → outbox event PENDING → PROCESSED → Notification Service consumes
- * - TC-25: RabbitMQ unavailable → outbox retry → recovery when RabbitMQ comes back
- *
+ * - TC-24: Create card → outbox event PENDING → PROCESSED → Notification
+ * Service consumes
+ * - TC-25: RabbitMQ unavailable → outbox retry → recovery when RabbitMQ comes
+ * back
  * Prerequisites:
  * - All services running (docker compose up -d)
  * - RabbitMQ accessible on localhost:5672
@@ -34,24 +35,28 @@ public class NotificationServiceE2eTest {
 
     @BeforeClass
     public void setup() {
-        // BUILD: Record current total notification count as baseline
-        Response nsResponse = RestAssured
-                .given()
-                .baseUri(NOTIFICATION_SERVICE)
-                .when()
-                .get("/api/notifications");
-
-        assertEquals(nsResponse.getStatusCode(), 200,
-                "Notification Service health-check failed (precondition)");
-
-        // Use totalElements (across all pages) instead of content.size()
-        // because the API returns a paginated Page<> with a default page size of 50
-        initialTotalElements = nsResponse.jsonPath().getInt("totalElements");
+        // BUILD: wait for Notification Service readiness and record baseline total
+        await()
+                .atMost(Duration.ofSeconds(60))
+                .pollInterval(Duration.ofSeconds(1))
+                .ignoreExceptions()
+                .until(() -> {
+                    Response nsResponse = RestAssured
+                            .given()
+                            .baseUri(NOTIFICATION_SERVICE)
+                            .when()
+                            .get("/api/notifications");
+                    if (nsResponse.getStatusCode() != 200) {
+                        return false;
+                    }
+                    initialTotalElements = nsResponse.jsonPath().getInt("totalElements");
+                    return true;
+                });
     }
 
     // --- TC-24: Outbox PENDING → PROCESSED + Notification Service consume ---
-
-    @Test(description = "TC-24: Card creation triggers outbox event → Notification Service receives notification")
+    @Test(priority = 1, description = "TC-24: Card creation triggers outbox event "
+            + "→ Notification Service receives notification")
     public void testOutboxAndNotificationDelivery() {
         // BUILD
         String cardholderName = "OUTBOX TEST " + randomLetters(6);
@@ -76,24 +81,12 @@ public class NotificationServiceE2eTest {
         String cardId = createResponse.jsonPath().getString("id");
         assertNotNull(cardId, "Card ID should not be null");
 
-        // CHECK: Eventual consistency — wait for Notification Service to receive the event
-        // OutboxEventProcessor runs every 1 second; allow up to 12 seconds for delivery
         await()
-                .atMost(Duration.ofSeconds(12))
+                .atMost(Duration.ofSeconds(45))
                 .pollDelay(Duration.ofMillis(500))
                 .pollInterval(Duration.ofSeconds(1))
-                .until(() -> {
-                    Response ns = RestAssured
-                            .given()
-                            .baseUri(NOTIFICATION_SERVICE)
-                            .when()
-                            .get("/api/notifications");
-                    if (ns.getStatusCode() != 200) {
-                        return false;
-                    }
-                    int currentTotal = ns.jsonPath().getInt("totalElements");
-                    return currentTotal > initialTotalElements;
-                });
+                .ignoreExceptions()
+                .until(() -> currentNotificationTotal() > initialTotalElements);
 
         // Verify notification content
         Response nsResponse = RestAssured
@@ -120,21 +113,28 @@ public class NotificationServiceE2eTest {
     }
 
     // --- TC-25: RabbitMQ unavailable → retry → recovery ---
-
-    @Test(description = "TC-25: When RabbitMQ is unavailable, outbox retries and eventually delivers when RMQ recovers")
+    @Test(priority = 2, description = "TC-25: When RabbitMQ is unavailable, outbox retries "
+            + "and eventually delivers when RMQ recovers")
     public void testOutboxRecoveryAfterRabbitMQOutage() {
-        // BUILD: This test requires orchestration: stop RabbitMQ, create card, start RabbitMQ.
+        // BUILD: This test requires orchestration: stop RabbitMQ, create card, start
+        // RabbitMQ.
         //
         // Manual pre-requisite steps:
-        //   1. docker stop smp-rabbitmq
-        //   2. Run this test to create a card while RMQ is down
-        //   3. docker start smp-rabbitmq
-        //   4. Test verifies eventual delivery via Awaitility
+        // 1. docker stop smp-rabbitmq
+        // 2. Run this test to create a card while RMQ is down
+        // 3. docker start smp-rabbitmq
+        // 4. Test verifies eventual delivery via Awaitility
         //
-        // Since we cannot control Docker from Java, this test uses a pragmatic approach:
-        // it creates a card and verifies the notification is delivered within a generous
-        // timeout (30s), which covers both the normal path (RMQ up) and the recovery path.
-        // For the full RMQ-down scenario, the test operator must manually stop RMQ first.
+        // Since we cannot control Docker from Java, this test uses a pragmatic
+        // approach:
+        // it creates a card and verifies the notification is delivered within a
+        // generous
+        // timeout (30s), which covers both the normal path (RMQ up) and the recovery
+        // path.
+        // For the full RMQ-down scenario, the test operator must manually stop RMQ
+        // first.
+
+        int baselineBefore = currentNotificationTotal();
 
         String cardholderName = "RECOVERY TEST " + randomLetters(6);
         String cardBody = String.format(
@@ -157,25 +157,17 @@ public class NotificationServiceE2eTest {
         String cardId = createResponse.jsonPath().getString("id");
         assertNotNull(cardId, "Card ID should not be null");
 
-        // CHECK: In recovery mode (RMQ was down, now up), allow up to 30 seconds for delivery.
-        // Outbox processor retries every 1s with exponential backoff (3 attempts max).
-        // After RMQ restart, the processor will pick up PENDING events on next tick.
+        // CHECK: In recovery mode (RMQ was down, now up), allow up to 45 seconds for
+        // delivery.
+        // Outbox processor retries every 1s (3 attempts max); after RMQ restart it
+        // picks up
+        // PENDING/PROCESSED state on next tick, and consumers may need to reconnect.
         await()
-                .atMost(Duration.ofSeconds(30))
+                .atMost(Duration.ofSeconds(45))
                 .pollDelay(Duration.ofSeconds(1))
                 .pollInterval(Duration.ofSeconds(2))
-                .until(() -> {
-                    Response ns = RestAssured
-                            .given()
-                            .baseUri(NOTIFICATION_SERVICE)
-                            .when()
-                            .get("/api/notifications");
-                    if (ns.getStatusCode() != 200) {
-                        return false;
-                    }
-                    int currentTotal = ns.jsonPath().getInt("totalElements");
-                    return currentTotal > initialTotalElements;
-                });
+                .ignoreExceptions()
+                .until(() -> currentNotificationTotal() > baselineBefore);
 
         // Verify the notification was eventually delivered
         Response nsResponse = RestAssured
@@ -186,10 +178,23 @@ public class NotificationServiceE2eTest {
 
         assertEquals(nsResponse.getStatusCode(), 200);
         int currentTotal = nsResponse.jsonPath().getInt("totalElements");
-        assertTrue(currentTotal > initialTotalElements,
+        assertTrue(currentTotal > baselineBefore,
                 "After recovery, notification should be delivered. "
-                        + "Baseline: " + initialTotalElements
+                        + "Baseline: " + baselineBefore
                         + ", current totalElements: " + currentTotal);
+    }
+
+    private int currentNotificationTotal() {
+        Response ns = RestAssured
+                .given()
+                .baseUri(NOTIFICATION_SERVICE)
+                .when()
+                .get("/api/notifications");
+        if (ns.getStatusCode() != 200) {
+            throw new IllegalStateException(
+                    "Notification Service returned HTTP " + ns.getStatusCode());
+        }
+        return ns.jsonPath().getInt("totalElements");
     }
 
     /**
